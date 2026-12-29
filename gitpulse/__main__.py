@@ -1,9 +1,11 @@
 import argparse
 import json
 import sys
+from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
+from . import __version__
 from .analyzers import ANALYZERS
 from .core import SEVERITY_ORDER
 from .report import render
@@ -16,6 +18,7 @@ def run(root: Path, exclude=()):
 
 def main():
     parser = argparse.ArgumentParser(prog="gitpulse", description="Check repository health.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument(
         "--exclude", action="append", default=[], metavar="PATTERN",
@@ -35,7 +38,9 @@ def main():
     findings = run(root, args.exclude)
     for f in findings:
         print(f"[{f.severity.upper()}] {f.file}:{f.line} {f.message}")
-    print(f"\n{len(findings)} finding(s).")
+    counts = Counter(f.severity for f in findings)
+    summary = ", ".join(f"{counts[level]} {level}" for level in SEVERITY_ORDER)
+    print(f"\n{len(findings)} finding(s): {summary}.")
     if args.json:
         report = json.dumps([asdict(f) for f in findings], indent=2)
         Path(args.json).write_text(report, encoding="utf-8")
